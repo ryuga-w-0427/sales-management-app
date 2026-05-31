@@ -1,0 +1,26 @@
+# Next.js
+.next/
+out/
+
+# Node
+node_modules/
+
+# Database
+prisma/dev.db
+prisma/dev.db-journal
+*.db
+*.db-journal
+
+# Environment
+.env
+.env.local
+.env.*.local
+.env.production.local
+
+# OS
+.DS_Store
+
+# Build
+build/
+dist/
+.claude/

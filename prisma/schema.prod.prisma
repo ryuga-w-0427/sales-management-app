@@ -1,0 +1,265 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===== 店舗 =====
+model Store {
+  id            String   @id @default(cuid())
+  name          String
+  code          String   @unique
+  passwordHash  String
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  users         User[]
+  managedBy     UserManagedStore[]
+  staff         Staff[]
+  achievements  Achievement[]
+  monthlyTargets MonthlyTarget[]
+
+  @@map("stores")
+}
+
+// ===== ユーザー =====
+// role: "STAFF" | "STORE_ADMIN" | "SUPER_ADMIN"
+model User {
+  id                 String   @id @default(cuid())
+  name               String
+  email              String?  @unique
+  passwordHash       String
+  role               String   @default("STAFF")
+  isActive           Boolean  @default(true)
+  mustChangePassword Boolean  @default(true)
+  storeId            String?
+  store              Store?   @relation(fields: [storeId], references: [id])
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  managedStores UserManagedStore[]
+  achievements  Achievement[]
+  auditLogs     AuditLog[]
+
+  @@unique([storeId, name])
+  @@map("users")
+}
+
+// ===== ユーザー管理店舗 (STORE_ADMIN が複数店舗を管理できる) =====
+model UserManagedStore {
+  userId  String
+  storeId String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, storeId])
+  @@map("user_managed_stores")
+}
+
+// ===== スタッフ =====
+model Staff {
+  id        String   @id @default(cuid())
+  name      String
+  kana      String?
+  role      String   @default("staff")
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  storeId   String?
+  store     Store?   @relation(fields: [storeId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  catchAchievements    Achievement[] @relation("CatchStaff")
+  closeAchievements    Achievement[] @relation("CloseStaff")
+  registerAchievements Achievement[] @relation("RegisterStaff")
+
+  @@unique([name, storeId])
+  @@map("staff")
+}
+
+// ===== マスタカテゴリ =====
+model MasterCategory {
+  id        String       @id @default(cuid())
+  code      String       @unique
+  name      String
+  sortOrder Int          @default(0)
+  items     MasterItem[]
+
+  @@map("master_categories")
+}
+
+// ===== マスタアイテム =====
+model MasterItem {
+  id                  String         @id @default(cuid())
+  categoryId          String
+  category            MasterCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name                String
+  code                String?
+  oldNames            String         @default("[]")
+  isActive            Boolean        @default(true)
+  sortOrder           Int            @default(0)
+  metadata            String?
+  countsAsDeviceSales Boolean        @default(false)
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  carrierAchievements              Achievement[] @relation("AchievementCarrier")
+  deviceAchievements               Achievement[] @relation("AchievementDevice")
+  paymentAchievements              Achievement[] @relation("AchievementPayment")
+  contractTypeAchievements         Achievement[] @relation("AchievementContractType")
+  sourceCarrierAchievements        Achievement[] @relation("AchievementSourceCarrier")
+  planAchievements                 Achievement[] @relation("AchievementPlan")
+  pontaPassAchievements            Achievement[] @relation("AchievementPontaPass")
+  warrantyAchievements             Achievement[] @relation("AchievementWarranty")
+  allianceProductAchievements      Achievement[] @relation("AchievementAllianceProduct")
+  allianceContractTypeAchievements Achievement[] @relation("AchievementAllianceContractType")
+  swingProductAchievements         Achievement[] @relation("AchievementSwingProduct")
+  productAchievements              Achievement[] @relation("AchievementProduct")
+
+  @@unique([categoryId, name])
+  @@map("master_items")
+}
+
+// ===== 実績 =====
+// recordType: "MOBILE" | "ALLIANCE" | "PRODUCT"
+model Achievement {
+  id         String   @id @default(cuid())
+  date       DateTime
+  recordType String   @default("MOBILE")
+
+  storeId    String?
+  store      Store?   @relation(fields: [storeId], references: [id])
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+
+  carrierId String?
+  carrier   MasterItem? @relation("AchievementCarrier", fields: [carrierId], references: [id])
+
+  deviceId        String?
+  device          MasterItem? @relation("AchievementDevice", fields: [deviceId], references: [id])
+  paymentMethodId String?
+  paymentMethod   MasterItem? @relation("AchievementPayment", fields: [paymentMethodId], references: [id])
+
+  contractTypeId  String?
+  contractType    MasterItem? @relation("AchievementContractType", fields: [contractTypeId], references: [id])
+  sourceCarrierId String?
+  sourceCarrier   MasterItem? @relation("AchievementSourceCarrier", fields: [sourceCarrierId], references: [id])
+  planId          String?
+  plan            MasterItem? @relation("AchievementPlan", fields: [planId], references: [id])
+  pontaPassId     String?
+  pontaPass       MasterItem? @relation("AchievementPontaPass", fields: [pontaPassId], references: [id])
+  warrantyId      String?
+  warranty        MasterItem? @relation("AchievementWarranty", fields: [warrantyId], references: [id])
+
+  allianceProductId      String?
+  allianceProduct        MasterItem? @relation("AchievementAllianceProduct", fields: [allianceProductId], references: [id])
+  allianceContractTypeId String?
+  allianceContractType   MasterItem? @relation("AchievementAllianceContractType", fields: [allianceContractTypeId], references: [id])
+
+  swingProductId String?
+  swingProduct   MasterItem? @relation("AchievementSwingProduct", fields: [swingProductId], references: [id])
+  swingType      String?
+
+  productId String?
+  product   MasterItem? @relation("AchievementProduct", fields: [productId], references: [id])
+
+  catchStaffId    String?
+  catchStaff      Staff?  @relation("CatchStaff", fields: [catchStaffId], references: [id])
+  closeStaffId    String?
+  closeStaff      Staff?  @relation("CloseStaff", fields: [closeStaffId], references: [id])
+  registerStaffId String?
+  registerStaff   Staff?  @relation("RegisterStaff", fields: [registerStaffId], references: [id])
+
+  quantity Int    @default(1)
+  point    Float?
+  memo     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([date])
+  @@index([carrierId])
+  @@index([registerStaffId])
+  @@index([storeId])
+  @@map("achievements")
+}
+
+// ===== 月間目標 =====
+model MonthlyTarget {
+  id           String   @id @default(cuid())
+  year         Int
+  month        Int
+  storeId      String?
+  store        Store?   @relation(fields: [storeId], references: [id])
+  categoryCode String
+  targetItemId String   @default("")
+  targetValue  Float
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([year, month, storeId, categoryCode, targetItemId])
+  @@map("monthly_targets")
+}
+
+// ===== 変更履歴 =====
+model ChangeLog {
+  id          String   @id @default(cuid())
+  actionType  String
+  targetTable String
+  targetId    String
+  beforeJson  String?
+  afterJson   String?
+  createdAt   DateTime @default(now())
+
+  @@index([targetTable, targetId])
+  @@map("change_logs")
+}
+
+// ===== 監査ログ =====
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String
+  resource   String?
+  resourceId String?
+  detail     String?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ===== 一括更新履歴 =====
+model BulkUpdateHistory {
+  id            String   @id @default(cuid())
+  title         String
+  conditionJson String
+  updateJson    String
+  affectedCount Int
+  executedAt    DateTime @default(now())
+  isReverted    Boolean  @default(false)
+  revertedAt    DateTime?
+  snapshotJson  String?
+
+  @@map("bulk_update_histories")
+}
+
+// ===== マスタ統合履歴 =====
+model MergeMasterHistory {
+  id           String   @id @default(cuid())
+  sourceItemId String
+  targetItemId String
+  sourceName   String
+  targetName   String
+  movedCount   Int
+  executedAt   DateTime @default(now())
+
+  @@map("merge_master_histories")
+}

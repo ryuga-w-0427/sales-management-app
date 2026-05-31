@@ -1,0 +1,4 @@
+{
+  "buildCommand": "prisma generate --schema=./prisma/schema.prod.prisma && next build",
+  "installCommand": "npm install"
+}
